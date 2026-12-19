@@ -9,10 +9,10 @@ describe('declarations', () => {
         // Given - a consumer's module typed by a metric catalogue, with the compiler and the Node types beside the packed package
         const result = await cli
             .fixture(directory('./__fixtures__/consumer/'))
-            .link('typescript')
+            .link('tsrs')
             .link('@types/node')
             .prepare(installPacked)
-            .exec('node_modules/typescript/bin/tsc -p .');
+            .exec('node_modules/tsrs/bin/tsrs -p .');
 
         // Then - the catalogue's names and attributes type-check, an undeclared one is refused where the consumer expects it, and the compiler reports nothing
         expect(result.exitCode).toBe(0);
