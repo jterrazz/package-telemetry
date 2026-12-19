@@ -13,3 +13,4 @@ export * from './ports/logger.port.js';
 export type * from './ports/metrics.port.js';
 export type * from './ports/telemetry.port.js';
 export type * from './ports/tracer.port.js';
+export * from './adapters/tracer/boundaries.js';

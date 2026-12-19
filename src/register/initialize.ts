@@ -1,11 +1,24 @@
-import { metrics } from '@opentelemetry/api';
+import { context, metrics, propagation, trace } from '@opentelemetry/api';
 import { logs } from '@opentelemetry/api-logs';
+import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
+import { W3CTraceContextPropagator } from '@opentelemetry/core';
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-http';
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http';
-import { resourceFromAttributes } from '@opentelemetry/resources';
+import { OTLPTraceExporter as JsonExporter } from '@opentelemetry/exporter-trace-otlp-http';
+import { OTLPTraceExporter as ProtoExporter } from '@opentelemetry/exporter-trace-otlp-proto';
+import {
+    defaultResource,
+    detectResources,
+    hostDetector,
+    osDetector,
+    resourceAttributesEnvDetector,
+    resourceFromAttributes,
+    serviceNameEnvDetector,
+} from '@opentelemetry/resources';
 import type { Resource } from '@opentelemetry/resources';
 import { BatchLogRecordProcessor, LoggerProvider } from '@opentelemetry/sdk-logs';
 import { MeterProvider, PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics';
+import { BatchSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace';
 import { ATTR_SERVICE_NAME } from '@opentelemetry/semantic-conventions';
 import { format } from 'node:util';
 
@@ -55,7 +68,32 @@ function registerMetrics(resource: Resource): void {
     );
 }
 
-/** Starts the OpenTelemetry SDK from the OTEL_* environment, once: traces by auto-instrumentation, logs and metrics through the global providers; no OTEL_EXPORTER_OTLP_ENDPOINT, or OTEL_SDK_DISABLED=true, exports nothing. */
+async function registerTraces(): Promise<void> {
+    const protocol =
+        process.env.OTEL_EXPORTER_OTLP_TRACES_PROTOCOL ?? process.env.OTEL_EXPORTER_OTLP_PROTOCOL;
+    const exporter = protocol === 'http/json' ? new JsonExporter() : new ProtoExporter();
+    const resource = defaultResource().merge(
+        detectResources({
+            detectors: [
+                resourceAttributesEnvDetector,
+                serviceNameEnvDetector,
+                hostDetector,
+                osDetector,
+            ],
+        }),
+    );
+    await resource.waitForAsyncAttributes?.();
+    context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
+    propagation.setGlobalPropagator(new W3CTraceContextPropagator());
+    trace.setGlobalTracerProvider(
+        new TracerProvider({
+            resource,
+            spanProcessors: [new BatchSpanProcessor({ exporter })],
+        }),
+    );
+}
+
+/** Registers the three OTLP providers once when an endpoint is configured and the SDK is enabled. */
 export async function registerTelemetry(): Promise<void> {
     if (initialized) {
         return;
@@ -75,14 +113,6 @@ export async function registerTelemetry(): Promise<void> {
 
     const serviceName = process.env.OTEL_SERVICE_NAME ?? 'unknown-service';
 
-    // hazard: auto-instrumentation reads these as it is imported; logs and metrics go through the providers registered here instead, since its own SDK would leave getMeter() on the global no-op.
-    // Stryker disable AssignmentOperator,StringLiteral: the SDK's own logs and metrics providers would register after these and lose the global, and otlp is its default trace exporter: the collector receives the same signals either way
-    process.env.OTEL_TRACES_EXPORTER ??= 'otlp';
-    process.env.OTEL_METRICS_EXPORTER ??= 'none';
-    process.env.OTEL_LOGS_EXPORTER ??= 'none';
-    // Stryker restore AssignmentOperator,StringLiteral
-    process.env.OTEL_NODE_RESOURCE_DETECTORS ??= 'env,host,os';
-
     // Stryker disable next-line StringLiteral: an absent variable and a text naming no deployment fall back alike
     const environment = deploymentEnvironmentOf(process.env.OTEL_RESOURCE_ATTRIBUTES ?? '');
     const resource = resourceFromAttributes({
@@ -93,7 +123,7 @@ export async function registerTelemetry(): Promise<void> {
     registerLogs(resource);
     registerMetrics(resource);
 
-    await import('@opentelemetry/auto-instrumentations-node/register');
+    await registerTraces();
 
-    report('Initialized', { endpoint, environment, serviceName });
+    report('Initialized', { environment, serviceName });
 }

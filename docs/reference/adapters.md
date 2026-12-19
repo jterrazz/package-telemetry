@@ -61,25 +61,42 @@ URL-encoded), the per-signal `OTEL_EXPORTER_OTLP_{LOGS,METRICS,TRACES}_ENDPOINT`
 `_HEADERS` and `_TIMEOUT`, `OTEL_EXPORTER_OTLP_PROTOCOL`, and, for traces,
 `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES` again.
 
-Before it imports auto-instrumentation, `registerTelemetry()` sets four
-defaults, each kept when the environment already sets it:
-
-| Variable                       | Default       | What it does                                                                        |
-| ------------------------------ | ------------- | ----------------------------------------------------------------------------------- |
-| `OTEL_TRACES_EXPORTER`         | `otlp`        | auto-instrumentation exports its spans over OTLP                                    |
-| `OTEL_METRICS_EXPORTER`        | `none`        | its own SDK registers no metrics pipeline: the `MeterProvider` registered here does |
-| `OTEL_LOGS_EXPORTER`           | `none`        | its own SDK registers no logs pipeline: the `LoggerProvider` registered here does   |
-| `OTEL_NODE_RESOURCE_DETECTORS` | `env,host,os` | the trace resource carries the host and OS, never the process's command line        |
+The trace exporter sends HTTP protobuf by default. Set
+`OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/json` to select JSON. The signal
+setting takes precedence over `OTEL_EXPORTER_OTLP_PROTOCOL`. Log and metric
+exporters use HTTP JSON. The trace provider detects environment, host and OS.
 
 The `unknown-service` default applies where the package names things itself:
 the scope of every logger, meter and tracer the factories create, and the
 logs and metrics resource. Traces take their resource from
-auto-instrumentation's SDK, which follows OpenTelemetry's defaults: with no
+the trace provider, which follows OpenTelemetry's defaults: with no
 `OTEL_SERVICE_NAME` their `service.name` is `unknown_service:<argv0>`
 (`unknown_service:node`), and with no `deployment.environment` in
 `OTEL_RESOURCE_ATTRIBUTES` they carry no deployment: `NODE_ENV` is not read
 for them (`specs/cli/node/defaults.spec.ts`). The app chart sets both
 variables, so a deployed service's signals agree.
+
+## Explicit spans
+
+Import `@jterrazz/telemetry/register` first in a compiled entry. Version 2
+removes automatic instrumentation and the module loader hooks it used.
+
+- `traceHttpServer(request, handle)` accepts a method and Web Headers. It
+  extracts W3C trace context, isolates unrelated requests and awaits the
+  handler. A server response of 500 or higher marks an error.
+- `traceHttpClient(method, send)` passes a record of propagation headers
+  to the transport. Merge it into the outgoing headers. Both HTTP helpers
+  return the original result, whose numeric `status` they record.
+  A client response of 400 or higher marks an error.
+- `tracedFetch(input, init)` wraps Web fetch through receipt of the response
+  headers. Use it at the call site and keep the global fetch unchanged.
+- `traceDatabase(system, operation, execute)` awaits the query and returns its
+  result. Pass stable labels such as `sqlite` and `SELECT`. Keep SQL,
+  parameters and URLs out of names.
+
+Each helper ends the span on rejection and rethrows the original error.
+Production JSON lines carry `trace_id` and `span_id` inside a span. The OTLP
+record carries the same IDs in its trace context.
 
 ## Short-lived processes
 
@@ -106,7 +123,7 @@ disabled`) and exports nothing; under `OTEL_SDK_DISABLED=true` the line is
 
 ## Where signals land
 
-Signals land in Grafana: logs and traces flow to Loki and Tempo through the
+Signals land in Grafana: logs and traces flow to Loki and VictoriaTraces through the
 cluster's otel-collector; metrics are remote-written to Prometheus; there
 is no `/metrics` endpoint to scrape.
 

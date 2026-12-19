@@ -47,7 +47,6 @@ describe('register', () => {
                 OTEL_EXPORTER_OTLP_ENDPOINT: collector.url,
                 OTEL_EXPORTER_OTLP_HEADERS: 'authorization=Bearer%20s3cret,x-tenant=shop',
                 OTEL_EXPORTER_OTLP_PROTOCOL: 'http/json',
-                OTEL_NODE_ENABLED_INSTRUMENTATIONS: 'http',
                 OTEL_RESOURCE_ATTRIBUTES: 'deployment.environment=staging',
             })
             .prepare(installPacked)
@@ -59,11 +58,7 @@ describe('register', () => {
         // Then - every signal arrives namespaced, with its attributes and the service's identity on each signal's resource, through the configured headers, and the line of the logger built with otlp off reaches stderr only
         expect(result.exitCode).toBe(0);
         expect(result.stdout).toMatch(`
-            [Telemetry] Initialized {
-              endpoint: 'http://127.0.0.1:{{port}}',
-              environment: 'staging',
-              serviceName: 'consumer'
-            }
+            [Telemetry] Initialized { environment: 'staging', serviceName: 'consumer' }
             {"level":"debug","time":{{int}},"pid":{{int}},"hostname":"{{string}}","meta":{"entries":3},"msg":"cache.warmed"}
             {"level":"info","time":{{int}},"pid":{{int}},"hostname":"{{string}}","requestId":"r-42","route":"/cart","meta":{"cached":true,"status":200,"user":{"id":7}},"msg":"request.served"}
             {"level":"warn","time":{{int}},"pid":{{int}},"hostname":"{{string}}","error":{"message":"boom","stack":"Error: boom\\n    at checkout (cart.mjs:1:1)"},"meta":{"reserved":{"units":4},"sku":null,"stock":10},"msg":"stock.low"}

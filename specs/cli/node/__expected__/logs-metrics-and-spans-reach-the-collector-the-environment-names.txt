@@ -149,6 +149,7 @@
             "events": [
                 "cart.priced"
             ],
+            "kind": 1,
             "name": "shop.checkout.run",
             "scope": "consumer",
             "status": {
@@ -160,6 +161,7 @@
             "events": [
                 "exception"
             ],
+            "kind": 1,
             "name": "shop.payment.charge",
             "scope": "consumer",
             "status": {
@@ -170,6 +172,7 @@
         {
             "attributes": {},
             "events": [],
+            "kind": 1,
             "name": "shop.coupon.apply",
             "scope": "consumer",
             "status": {
@@ -180,6 +183,7 @@
         {
             "attributes": {},
             "events": [],
+            "kind": 1,
             "name": "nightly.run",
             "scope": "jobs-tracer",
             "status": {

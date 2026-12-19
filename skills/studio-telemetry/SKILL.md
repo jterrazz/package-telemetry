@@ -17,7 +17,12 @@ measure. Replaces `@jterrazz/logger` and `@jterrazz/monitor` (both deprecated).
     node --import @jterrazz/telemetry/register dist/index.js
     ```
 
-3. Nothing else. Config comes from `OTEL_*` env vars, injected by the K8s app
+3. In compiled Bun entries, import `@jterrazz/telemetry/register` first.
+   Version 2 removes module hooks. Wrap handlers with `traceHttpServer`,
+   use `tracedFetch` or `traceHttpClient` for outgoing requests and wrap
+   database calls with `traceDatabase`. Check the active span against the
+   production log's `trace_id` and `span_id`.
+4. Config comes from `OTEL_*` env vars, injected by the K8s app
    chart (`OTEL_SERVICE_NAME`, `OTEL_EXPORTER_OTLP_ENDPOINT`,
    `OTEL_RESOURCE_ATTRIBUTES`). No endpoint = one `[Telemetry]` status line on
    stdout, nothing exported (stdout logs only). A job or CLI flushes before it

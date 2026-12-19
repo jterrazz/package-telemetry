@@ -38,12 +38,11 @@ so the package keeps no build config of its own.
 `registerTelemetry()` (`src/register/initialize.ts`) reads `OTEL_*`
 environment variables and does nothing beyond one status line on stdout unless
 `OTEL_EXPORTER_OTLP_ENDPOINT` is set and `OTEL_SDK_DISABLED` is not `true`.
-When it does run, it sets a global `LoggerProvider` and `MeterProvider`
-explicitly (relying on the auto-instrumentation SDK alone leaves
-`getMeter()` on the global no-op), then imports
-`@opentelemetry/auto-instrumentations-node/register` for trace
-auto-instrumentation. A second call is a no-op (`initialized` guard): the
-function is safe to load from more than one entry point.
+It installs the global providers for logs, metrics and traces. Async local
+storage carries the active span across promises. A W3C propagator connects
+HTTP calls. The [boundary helpers](../reference/adapters.md#explicit-spans)
+use the same provider as the tracer port, even when Bun bundles all modules
+into one executable. A second call returns immediately.
 
 Until `registerTelemetry()` has run, every OTel-backed adapter
 (`OtelLoggerAdapter`, `OtelTracerAdapter`, `OtelMetricsAdapter`) is itself a

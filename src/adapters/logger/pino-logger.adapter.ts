@@ -1,3 +1,4 @@
+import { trace } from '@opentelemetry/api';
 import pino from 'pino';
 
 import type { LoggerLevel, LoggerPort } from '../../ports/logger.port.js';
@@ -18,6 +19,10 @@ export class PinoLoggerAdapter implements LoggerPort {
                     level: (label) => ({ level: label }),
                 },
                 level: this.config.level,
+                mixin: () => {
+                    const active = trace.getActiveSpan()?.spanContext();
+                    return active ? { span_id: active.spanId, trace_id: active.traceId } : {};
+                },
             },
             this.config.destination,
         );
