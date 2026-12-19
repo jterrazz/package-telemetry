@@ -1,0 +1,85 @@
+[
+    {
+        "attributes": {
+            "db.operation.name": "SELECT",
+            "db.system.name": "sqlite"
+        },
+        "events": [],
+        "kind": 3,
+        "name": "SELECT",
+        "scope": "@jterrazz/telemetry",
+        "status": {}
+    },
+    {
+        "attributes": {
+            "http.request.method": "POST",
+            "http.response.status_code": 400
+        },
+        "events": [],
+        "kind": 2,
+        "name": "POST",
+        "scope": "@jterrazz/telemetry",
+        "status": {}
+    },
+    {
+        "attributes": {
+            "http.request.method": "POST",
+            "http.response.status_code": 400
+        },
+        "events": [],
+        "kind": 3,
+        "name": "POST",
+        "scope": "@jterrazz/telemetry",
+        "status": {
+            "code": 2
+        }
+    },
+    {
+        "attributes": {
+            "http.request.method": "GET",
+            "http.response.status_code": 399
+        },
+        "events": [],
+        "kind": 3,
+        "name": "GET",
+        "scope": "@jterrazz/telemetry",
+        "status": {}
+    },
+    {
+        "attributes": {
+            "http.request.method": "GET",
+            "http.response.status_code": 500
+        },
+        "events": [],
+        "kind": 2,
+        "name": "GET",
+        "scope": "@jterrazz/telemetry",
+        "status": {
+            "code": 2
+        }
+    },
+    {
+        "attributes": {
+            "http.request.method": "GET",
+            "http.response.status_code": 499
+        },
+        "events": [],
+        "kind": 2,
+        "name": "GET",
+        "scope": "@jterrazz/telemetry",
+        "status": {}
+    },
+    {
+        "attributes": {
+            "db.operation.name": "INSERT",
+            "db.system.name": "postgresql"
+        },
+        "events": [],
+        "kind": 3,
+        "name": "INSERT",
+        "scope": "@jterrazz/telemetry",
+        "status": {
+            "code": 2
+        }
+    }
+]

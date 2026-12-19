@@ -59,6 +59,8 @@ function resourceOf(payload: unknown, resources: string): Record<string, unknown
 
 const logOf = ({ item: record, scope }: Scoped): unknown => ({
     attributes: attributesOf(fieldOf(record, 'attributes')),
+    spanId: fieldOf(record, 'spanId'),
+    traceId: fieldOf(record, 'traceId'),
     body: valueOf(fieldOf(record, 'body')),
     scope,
     severity: `${String(fieldOf(record, 'severityText'))} (${String(fieldOf(record, 'severityNumber'))})`,
@@ -81,6 +83,7 @@ function metricOf({ item: metric, scope }: Scoped): unknown {
 const spanOf = ({ item: span, scope }: Scoped): unknown => ({
     attributes: attributesOf(fieldOf(span, 'attributes')),
     events: listOf(fieldOf(span, 'events')).map((event) => fieldOf(event, 'name')),
+    kind: fieldOf(span, 'kind'),
     name: fieldOf(span, 'name'),
     scope,
     status: fieldOf(span, 'status'),
@@ -133,6 +136,14 @@ export async function startCollector(): Promise<
                     authorization: request.headers.authorization,
                     tenant: request.headers['x-tenant'],
                 };
+                if (
+                    signal === 'traces' &&
+                    request.headers['content-type'] === 'application/x-protobuf'
+                ) {
+                    collected.spans.push(Buffer.concat(chunks).includes('beat.run'));
+                    response.writeHead(200, { 'content-type': 'application/x-protobuf' }).end();
+                    return;
+                }
                 readers[signal](JSON.parse(Buffer.concat(chunks).toString('utf8')));
             }
             response.writeHead(200, { 'content-type': 'application/json' }).end('{}');

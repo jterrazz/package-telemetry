@@ -16,8 +16,8 @@ describe('subpaths', () => {
         expect(result.exitCode).toBe(0);
         expect(result.stdout).toMatch(`
             [Telemetry] No OTEL_EXPORTER_OTLP_ENDPOINT configured, export disabled
-            @jterrazz/telemetry (import): LoggerLevelSchema, NoopLoggerAdapter, NoopMetricsAdapter, NoopTracerAdapter, OtelLoggerAdapter, OtelMetricsAdapter, OtelTracerAdapter, PinoLoggerAdapter, PrettyLoggerAdapter, createLogger, createMetrics, createTracer
-            @jterrazz/telemetry (require): LoggerLevelSchema, NoopLoggerAdapter, NoopMetricsAdapter, NoopTracerAdapter, OtelLoggerAdapter, OtelMetricsAdapter, OtelTracerAdapter, PinoLoggerAdapter, PrettyLoggerAdapter, createLogger, createMetrics, createTracer
+            @jterrazz/telemetry (import): LoggerLevelSchema, NoopLoggerAdapter, NoopMetricsAdapter, NoopTracerAdapter, OtelLoggerAdapter, OtelMetricsAdapter, OtelTracerAdapter, PinoLoggerAdapter, PrettyLoggerAdapter, createLogger, createMetrics, createTracer, traceDatabase, traceHttpClient, traceHttpServer, tracedFetch
+            @jterrazz/telemetry (require): LoggerLevelSchema, NoopLoggerAdapter, NoopMetricsAdapter, NoopTracerAdapter, OtelLoggerAdapter, OtelMetricsAdapter, OtelTracerAdapter, PinoLoggerAdapter, PrettyLoggerAdapter, createLogger, createMetrics, createTracer, traceDatabase, traceHttpClient, traceHttpServer, tracedFetch
             @jterrazz/telemetry/register (import): registerTelemetry
         `);
     });

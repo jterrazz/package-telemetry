@@ -26,7 +26,15 @@ The specs pack `dist/`, never `src/`: `make test` builds first, but `npx vitest`
 
 `register.spec.ts` and `defaults.spec.ts` start an OTLP/HTTP collector (`__setup__/collector.ts`) on a free local port inside the test, hand its URL to the consumer as `OTEL_EXPORTER_OTLP_ENDPOINT`, and compare what it received, reduced to what a dashboard reads: the log records with their severity and flattened attributes, the namespaced metrics and their points under their meter, the spans with their status and events under their tracer, the headers, and each signal's resource: its service name and deployment, and whether the host and process detectors ran. The run waits for the consumer's `flushed` with `waitFor`, which spawns it asynchronously: a one-shot `exec` blocks the test's event loop, and the collector could not answer. The consumer flushes the providers itself before it prints `flushed`: the register entry sets no exit hook, so a process ending sooner keeps what its batches still hold.
 
-Both specs set two variables that are OpenTelemetry's, not the package's: `OTEL_EXPORTER_OTLP_PROTOCOL=http/json`, since the collector reads JSON and the trace exporter defaults to protobuf, and `OTEL_NODE_ENABLED_INSTRUMENTATIONS=http`, which keeps the runtime metrics out of the payload.
+These specs set `OTEL_EXPORTER_OTLP_PROTOCOL=http/json` for the JSON collector.
+`boundaries.spec.ts` runs a loopback fetch through a server, checks parentage,
+the database span, HTTP status boundaries and matching JSON and OTLP log IDs.
+To exercise the same consumer with Bun 1.5, install the tarball and its
+dependencies in a scratch directory with `boundaries.mjs`, then run
+`bun build --compile --trim --bytecode --format=esm boundaries.mjs --outfile sample`.
+Run `NODE_ENV=production OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 ./sample`
+against a collector. Look up the JSON log's trace ID in VictoriaTraces and
+check the chain from client POST to server POST to SELECT.
 
 ## Re-recording a golden
 
@@ -44,7 +52,7 @@ A behaviour a consumer relies on is specified through the packed package. A modu
 npx typescript mutation --mutate "$(ls src/*.ts src/*/*.ts src/*/*/*.ts | sed 's/$/:1-400/' | paste -sd, -)"
 ```
 
-That command covers every source, the ports' runtime `LoggerLevelSchema` and the entry points included, and every mutant it makes is detected; the few no consumer can tell apart from the code (the log batch's timing, the exporter defaults register sets before auto-instrumentation loads) are declared where they stand, with their reason.
+That command covers every source, the ports' runtime `LoggerLevelSchema` and the entry points included, and every mutant it makes is detected; the few no consumer can tell apart from the code (such as the log batch's timing) are declared where they stand, with their reason.
 
 ## Related
 
