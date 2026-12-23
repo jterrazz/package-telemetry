@@ -1,28 +1,23 @@
-# The @jterrazz/telemetry manual
+# Documentation map
 
-Logs, traces and metrics for a Node.js service, over OpenTelemetry and behind ports. What the package is and how a service starts using it is the repository's README; this page lists every page of the manual, by what the reader came to do.
+Every page of the manual, by what you came to do. To install the package and see a first line, start with the [README](../README.md).
 
-## Guides
+## Do something
 
-| Page                                                           | Answers                                                                                      |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| [Develop](guides/develop.md)                                   | Changing the package: the declaration, the gestures, where a new file goes, what it owes     |
-| [Test](guides/test.md)                                         | Proving a change: the specs that install the tarball, the collector they read, the mutations |
-| [Release](guides/release.md)                                   | How the package is published, and who cuts a release                                         |
-| [Migrate from @jterrazz/logger](guides/migrate-from-logger.md) | Moving a service off the absorbed logger package                                             |
+- [Trace a request](guides/trace-a-request.md): follow one request through a server, an outgoing call and a database.
+- [Migrate from @jterrazz/logger](guides/migrate-from-logger.md): move a service off the old logger, usually by changing one import.
+- [Develop](guides/develop.md): change the package, and know where a new file goes.
+- [Test](guides/test.md): prove the change on the package as a user installs it.
+- [Release](guides/release.md): publish a version to npm.
 
-## Concepts
+## Understand
 
-| Page                                     | Answers                                                                                       |
-| ---------------------------------------- | --------------------------------------------------------------------------------------------- |
-| [Architecture](concepts/architecture.md) | The layers (ports, adapters, factories, the register entry), the exports, the typed catalogue |
+- [Architecture](concepts/architecture.md): one log line followed from your code to a collector, and why nothing breaks without one.
 
-## Reference
+## Look up
 
-| Page                              | Answers                                                                                    |
-| --------------------------------- | ------------------------------------------------------------------------------------------ |
-| [Adapters](reference/adapters.md) | Every adapter behind each port, the naming conventions, the environment variables it reads |
+- [Adapters](reference/adapters.md): every adapter, option, environment variable and naming rule.
 
 ## Decisions
 
-The records of decisions this package alone took are in [`decisions/`](decisions/), numbered in the order they were taken, the mold `_template.md` beside them. A decision spanning several repositories is recorded by the corpus that spans them.
+- [`decisions/`](decisions/) will hold the choices this package makes alone. None is recorded yet, only the template. A decision that spans several repositories is recorded where they meet, not here.

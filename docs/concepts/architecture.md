@@ -1,80 +1,90 @@
-# Architecture
+# Your code never touches OpenTelemetry
 
-One package holds the three observability pillars (logs, traces, metrics)
-behind ports & adapters, so application code depends on an interface it
-owns and never on OpenTelemetry directly.
+Your app calls three interfaces, and a separate entry decides whether anything leaves the process. That split is why the same code runs in a test, on a laptop and in production.
 
-## The layers
+## One log line, from your code to the collector
 
-| Layer        | Holds                                                                                                                                                                        | Reached by                                           |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `ports/`     | `LoggerPort`, `TracerPort`, `MetricsPort`: the interfaces application code depends on (`src/ports/logger.port.ts`, `tracer.port.ts`, `metrics.port.ts`, `telemetry.port.ts`) | application code, by type import                     |
-| `adapters/`  | one concrete implementation per port per backend: Pino, pretty-printed, OTel, noop                                                                                           | the factories, and direct import for custom wiring   |
-| `factories/` | `createLogger`, `createTracer`, `createMetrics`: the common path, choosing an adapter from options and the environment (`src/factories/`)                                    | `import { createLogger } from '@jterrazz/telemetry'` |
-| `register/`  | the OpenTelemetry SDK bootstrap (`src/register/initialize.ts`), loaded once before the application                                                                           | `node --import @jterrazz/telemetry/register`         |
+A shop's server logs `checkout.started` in production:
 
-`src/index.ts` re-exports every port, adapter and factory as one barrel; the
-bootstrap is a separate entry so that loading it does not pull the SDK into
-a process that only needs the ports.
+1. **Before the app**, Node loads `@jterrazz/telemetry/register`. It finds a collector in the environment and connects OpenTelemetry to it.
+2. **The app calls `createLogger()`** and gets a `LoggerPort`: `debug`, `info`, `warn`, `error`, and `child`.
+3. **`logger.info('checkout.started')`** writes one JSON line on stdout, where your platform already reads logs.
+4. **The same line goes to OpenTelemetry**, which sends it to the collector in a batch.
 
-## The exports map
-
-```json
-{
-    ".": { "require": "./dist/index.cjs", "import": "./dist/index.js" },
-    "./register": { "import": "./dist/register.js" }
-}
+```text
+register (loaded first)
+      │ connects the collector
+      ▼
+logger.info('checkout.started')
+      │
+      ├──▶ stdout, one JSON line
+      │
+      └──▶ OpenTelemetry
+                │ in batches
+                ▼
+            collector
 ```
 
-`./register` is ESM-only (`package.json`): `src/index.register.ts` starts
-the SDK with a top-level `await`, and `--import` itself only loads ESM.
-`typescript build` derives both entries from this map, `.` from
-`src/index.ts`, in CommonJS and ESM because it publishes both targets, and
-`./register` from `src/index.register.ts`, the source the subpath names,
-so the package keeps no build config of its own.
+Now remove the collector's address. Step 1 prints that export is off, step 3 still happens, and step 4 is skipped. No line of the app changes.
 
-## The OTel bootstrap is opt-in and idempotent
+## Four folders, one job each
 
-`registerTelemetry()` (`src/register/initialize.ts`) reads `OTEL_*`
-environment variables and does nothing beyond one status line on stdout unless
-`OTEL_EXPORTER_OTLP_ENDPOINT` is set and `OTEL_SDK_DISABLED` is not `true`.
-It installs the global providers for logs, metrics and traces. Async local
-storage carries the active span across promises. A W3C propagator connects
-HTTP calls. The [boundary helpers](../reference/adapters.md#explicit-spans)
-use the same provider as the tracer port, even when Bun bundles all modules
-into one executable. A second call returns immediately.
+| In `src/`    | What it holds                                                            | Who uses it                            |
+| ------------ | ------------------------------------------------------------------------ | -------------------------------------- |
+| `ports/`     | The interfaces: `LoggerPort`, `TracerPort`, `MetricsPort`                | Your code, as types                    |
+| `adapters/`  | One class per tool: Pino, colored lines, OpenTelemetry, no-op            | The factories, or you, to wire by hand |
+| `factories/` | `createLogger`, `createTracer`, `createMetrics`: they choose the adapter | Your app, where it starts              |
+| `register/`  | The OpenTelemetry setup                                                  | `node --import`, before the app        |
 
-Until `registerTelemetry()` has run, every OTel-backed adapter
-(`OtelLoggerAdapter`, `OtelTracerAdapter`, `OtelMetricsAdapter`) is itself a
-safe no-op, because they only ever call `@opentelemetry/api`, which returns
-no-op implementations before a provider is registered. That is what lets
-`createTracer()` and `createMetrics()` return a real port with no branch for
-"is telemetry configured": the answer is decided once, at the SDK layer.
+Depend on a port in your services and create the logger where the app starts. A test can then hand the same service a `NoopLoggerAdapter`.
 
-## The typed metric catalogue
+## Nothing connected is not an error
 
-`MetricsPort<TMetrics>` (`src/ports/metrics.port.ts`) is generic over a
-catalogue, a `Record<string, TelemetryAttributes>` mapping a metric name to
-its attribute shape. `TelemetryBaseMetrics` ships the generic task-lifecycle
-names every service emits (`task.started`, `task.completed`, `task.failed`,
-`task.duration`); a consumer composes its own names on top with a type
-alias:
+The OpenTelemetry adapters only call OpenTelemetry's API, which does nothing until a provider is registered. So `createTracer()` never asks whether telemetry is configured. Before registration, a span still runs your function, returns its value and rethrows its error. It just records nothing.
 
-```typescript
-type AppMetrics = TelemetryBaseMetrics & {
-    'articles.processed': { source: string };
+The answer is given once, by `registerTelemetry()` in `src/register/initialize.ts`:
+
+| The environment says                       | What happens                      |
+| ------------------------------------------ | --------------------------------- |
+| No `OTEL_EXPORTER_OTLP_ENDPOINT`, or empty | One status line, nothing exported |
+| `OTEL_SDK_DISABLED=true`                   | One status line, nothing exported |
+| An endpoint                                | Logs, metrics and traces are sent |
+
+A second call returns at once, so loading the entry twice is harmless.
+
+## A trace survives an `await`
+
+The register entry also installs Node's async storage, which remembers the current span across promises, and the W3C format, which carries a trace from one service to the next in HTTP headers. [Trace a request](../guides/trace-a-request.md) puts both to work.
+
+You wrap each call yourself. Version 2 removed automatic instrumentation because it patched modules as they loaded, and Bun compiles a program into one file where they are already bundled.
+
+## The compiler knows your metrics
+
+You list your metrics and their attributes as a type. A misspelled name fails when you compile, instead of drawing an empty chart.
+
+```ts
+type ShopMetrics = TelemetryBaseMetrics & {
+    'orders.placed': { channel: string };
 };
 
-const metrics = createMetrics<AppMetrics>({ namespace: 'signews' });
+const metrics = createMetrics<ShopMetrics>({ namespace: 'shop' });
+metrics.counter('orders.placed', { attributes: { channel: 'web' } });
 ```
 
-An interface does not satisfy the catalogue constraint (it lacks the
-implicit index signature `Record<string, TelemetryAttributes>` requires),
-so the catalogue must be a type alias (`&`), never an `interface`. This is
-enforced by the type system, not by a lint rule: a wrong name or a wrong
-attribute shape is a compile error at the call site.
+`TelemetryBaseMetrics` brings four names every service can share: `task.started`, `task.completed`, `task.failed` and `task.duration`. One dashboard then reads them all.
 
-## Related
+Write the list as a `type`, never an `interface`: an interface lacks the implicit index the constraint asks for, and does not compile.
 
-- [Develop](../guides/develop.md): the toolchain this package builds and lints with.
-- [Adapters](../reference/adapters.md): the concrete adapters behind each port, and the environment variables that select them.
+## Two entries are published
+
+| You import                     | Built from              | Formats          |
+| ------------------------------ | ----------------------- | ---------------- |
+| `@jterrazz/telemetry`          | `src/index.ts`          | ESM and CommonJS |
+| `@jterrazz/telemetry/register` | `src/index.register.ts` | ESM only         |
+
+They are apart so that a process which only needs the interfaces never loads the SDK. The second is ESM only because it awaits at its top level, which CommonJS cannot do.
+
+## Next
+
+- [Trace a request](../guides/trace-a-request.md) connects a log line to the request that caused it.
+- [Adapters](../reference/adapters.md) lists the adapters and every variable that changes them.

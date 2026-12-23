@@ -1,91 +1,115 @@
 # @jterrazz/telemetry
 
-Unified observability for Node.js and Bun with logs, traces and metrics over OpenTelemetry, with ports & adapters.
+Logs, traces and metrics for a Node.js or Bun service, with one install and three
+small interfaces. It speaks OpenTelemetry, so any collector that accepts OTLP can
+receive them.
 
-Replaces `@jterrazz/logger` (absorbed) and `@jterrazz/monitor` (deprecated).
+## Why it exists
 
-## Installation
+A customer says a checkout was slow at 14:02. You have a log line, but not the
+request it belongs to. You have a chart that rose, but not the database call
+behind it. Each came from a different library, set up in a different way.
 
-```bash
+OpenTelemetry can join them, at the price of a dozen packages to wire in the
+right order, and of its API spread through your code.
+
+This package does the wiring once. Your code asks for a logger, a tracer and a
+recorder. In production, a log line carries the id of the request it belongs to,
+so you go from the line to the whole story.
+
+## How it works
+
+Your code calls three interfaces. A separate entry, loaded before your app,
+connects them to a collector when the environment names one.
+
+```text
+your code
+   │ logger · tracer · metrics
+   ├──▶ stdout: the log lines
+   ▼
+OpenTelemetry
+   │ if OTEL_EXPORTER_OTLP_ENDPOINT
+   ▼
+your collector
+```
+
+Without that variable, logs still reach stdout and the rest does nothing. So the
+same code runs on a laptop, in a test and in production.
+
+| You want | You call          | It returns    |
+| -------- | ----------------- | ------------- |
+| Logs     | `createLogger()`  | `LoggerPort`  |
+| Traces   | `createTracer()`  | `TracerPort`  |
+| Metrics  | `createMetrics()` | `MetricsPort` |
+
+## Try it
+
+You need Node.js 24 or later, and no collector.
+
+```sh
 npm install @jterrazz/telemetry
 ```
 
-## Quick start
-
-```typescript
+```js
+// app.mjs
 import { createLogger, createMetrics, createTracer } from '@jterrazz/telemetry';
 
 const logger = createLogger();
-const tracer = createTracer({ namespace: 'myapp' });
-const metrics = createMetrics({ namespace: 'myapp' });
+const tracer = createTracer({ namespace: 'shop' });
+const metrics = createMetrics({ namespace: 'shop' });
 
-await tracer.span('pipeline.run', async () => {
-    logger.info('Processing started', { source: 'worldnews' });
-    metrics.counter('task.started', { attributes: { task: 'pipeline' } });
+await tracer.span('checkout.run', async () => {
+    logger.info('checkout.started', { cart: 3 });
+    metrics.counter('orders.placed', { attributes: { channel: 'web' } });
 });
 ```
 
-Then load the OpenTelemetry SDK before your app:
+`node app.mjs` prints a line made for your eyes, in color:
 
-```bash
-node --import @jterrazz/telemetry/register dist/index.js
+```text
+INFO  [14:02:07]: checkout.started  cart=3
 ```
 
-The providers read `OTEL_*` environment
-variables; on the studio-infrastructure app chart they are injected automatically.
-Without an endpoint configured, the register entry prints one status line
-and exports nothing: logs still reach stdout, spans and metrics cost nothing.
-A short-lived process (a job, a CLI) flushes the providers itself before it
-exits ([Adapters § Short-lived processes](docs/reference/adapters.md#short-lived-processes)).
+`NODE_ENV=production node app.mjs` prints one made for machines: a single line of
+JSON, with the time, the process and the host beside these fields.
 
-## HTTP and database spans
-
-Version 2 removes module hooks. Import the register entry before the app in a
-compiled binary. Wrap each boundary once, including calls made by Node services.
-
-```typescript
-import '@jterrazz/telemetry/register';
-import { traceHttpServer, tracedFetch, traceDatabase } from '@jterrazz/telemetry';
-
-export function handle(request: Request) {
-    return traceHttpServer(request, async () => {
-        const response = await tracedFetch('https://example.org/catalogue');
-        await traceDatabase('sqlite', 'INSERT', async () => save(await response.text()));
-        return new Response('Saved');
-    });
-}
+```text
+{"level":"info", ...
+ "meta":{"cart":3},
+ "msg":"checkout.started"}
 ```
 
-For another transport, `traceHttpClient('GET', send)` passes W3C headers to
-`send`. Return a response with a numeric `status`. See the
-[boundary contract](docs/reference/adapters.md#explicit-spans).
+## Send it to a collector
 
-## The three pillars
+Load the register entry before your app, and name the service and the collector:
 
-| Pillar  | Port          | Factory           |
-| ------- | ------------- | ----------------- |
-| Logs    | `LoggerPort`  | `createLogger()`  |
-| Traces  | `TracerPort`  | `createTracer()`  |
-| Metrics | `MetricsPort` | `createMetrics()` |
+```sh
+OTEL_SERVICE_NAME=shop \
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 \
+node --import @jterrazz/telemetry/register app.mjs
+```
 
-When an OTLP endpoint is configured (or `otlp: true` is passed) the logger
-dual-emits: its lines on stdout (JSON in production, so `kubectl logs` keeps
-working), and every line, whatever its level, over OTLP to the collector,
-which hands them to Loki for Grafana; `level` filters only the stdout side. Explicit spans nest across asynchronous calls. Metrics flow through
-OTLP to the collector, which remote-writes them to Prometheus: no
-`/metrics` endpoint, no prom-client.
+```text
+[Telemetry] Initialized { environment: 'development', serviceName: 'shop' }
+```
 
-## Documentation
+A script that ends in a second must
+[flush before it exits](docs/reference/adapters.md#a-short-process-must-flush),
+or its last signals are lost.
 
-The manual lives in [`docs/`](docs/README.md):
+## Find your way
 
-- [Architecture](docs/concepts/architecture.md): the layers, the OTel bootstrap, the typed metric catalogue.
-- [Adapters](docs/reference/adapters.md): the concrete adapters, the naming conventions, the environment variables.
-- [Migrate from @jterrazz/logger](docs/guides/migrate-from-logger.md): the logger names this package kept.
-- [Develop](docs/guides/develop.md), [Test](docs/guides/test.md), [Release](docs/guides/release.md): changing, proving and publishing the package.
+| You want to                        | Read                                              |
+| ---------------------------------- | ------------------------------------------------- |
+| Follow one request across services | [Trace a request](docs/guides/trace-a-request.md) |
+| Understand how it fits together    | [Architecture](docs/concepts/architecture.md)     |
+| Look up an adapter or a variable   | [Adapters](docs/reference/adapters.md)            |
+| Leave `@jterrazz/logger`           | [Migrate](docs/guides/migrate-from-logger.md)     |
+| Change this package                | [Develop](docs/guides/develop.md)                 |
+| See every page                     | [The map](docs/README.md)                         |
 
-For agents: read the pages straight from the repo, plus the
-[`skills/studio-telemetry`](skills/studio-telemetry/SKILL.md) Claude Code skill.
+It replaces `@jterrazz/logger` and `@jterrazz/monitor`. A coding agent can start
+from the [`studio-telemetry` skill](skills/studio-telemetry/SKILL.md).
 
 ## License
 

@@ -1,60 +1,97 @@
 # Test
 
-What proves a change here is a specification of what a consumer meets: the package installed from the tarball `npm pack` writes, driven from a consumer's project by `node`. There is no module test today.
+Prove a change on the package a user really installs. Each spec packs the tarball npm would publish, drops it into a small project, runs it with `node`, and reads what it prints and sends.
 
-```bash
-make test       # builds, then typescript test: the specs the change reaches, none on a proven tree
-make mutation   # the zero-survivor verdict over the change
+```sh
+make test
 ```
 
-## The specs
+It builds, then runs the specs your change reaches. If nothing changed since they last passed, it runs none.
 
-`specs/cli/` holds one runner, `cli.specification.ts`, which runs `node` with a production environment and a service name, and unsets every `OTEL_*` variable the shell running the specs carries, whatever its name: the spawned process inherits that shell's environment, and an inherited protocol, exporter or resource detector would change what the goldens read. `NODE_OPTIONS` is the one inherited variable left as it is: the mutation run hands every `node` a spec spawns its coverage reporter through it, and a spec that cleared it would see no mutant ran. Its specs sit in `specs/cli/node/`, and each lays the consumer project of `__fixtures__/consumer/` in a fresh working directory, then installs the packed package beside the packages its `dependencies` name (`__setup__/packed.ts`), never the checkout's whole install, so a file `files` leaves out or an import the manifest does not declare fails here as it would for a consumer.
+> [!IMPORTANT]
+> The specs read `dist/`, not `src/`. If you run `npx vitest` yourself after an edit, run `make build` first, or you test the previous version.
 
-| Spec                   | Proves                                                                                                                                                                                                                                                      |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `subpaths.spec.ts`     | the ESM and CommonJS builds name the same API; the register entry loads, and starts once however often it is called                                                                                                                                         |
-| `declarations.spec.ts` | a consumer typed by a metric catalogue compiles against the shipped `.d.ts`, and an undeclared metric or attribute is refused                                                                                                                               |
-| `logs.spec.ts`         | JSON lines in production, colored lines outside it, every value written by its type, errors on stderr; a logger built at `warn` drops what lies below, one built `silent` writes nothing; `LoggerLevelSchema` accepts the five levels and refuses any other |
-| `register.spec.ts`     | export off with no endpoint and under the kill switch; with a collector, every signal arriving as a dashboard reads it, and `otlp: false` keeping a logger off it                                                                                           |
-| `defaults.spec.ts`     | with no service or deployment named, which defaults each signal carries: the package's on logs and metrics, OpenTelemetry's on traces                                                                                                                       |
-| `noop.spec.ts`         | the null objects, and the factories' OpenTelemetry adapters before `registerTelemetry()` runs, record nothing and throw nothing; a span still answers its function and rethrows its error                                                                   |
+## Why the tarball
 
-The specs pack `dist/`, never `src/`: `make test` builds first, but `npx vitest`, or one spec run on its own, straight after an edit tests the previous build, so run `make build` before it.
+A test that imports `src/` passes even when the published package is broken: a file missing from the tarball, or a dependency nobody declared. Here the project gets the tarball and its declared dependencies, never this repository's whole `node_modules`. What would fail for a user fails for you.
 
-## The collector
+## What each spec proves
 
-`register.spec.ts` and `defaults.spec.ts` start an OTLP/HTTP collector (`__setup__/collector.ts`) on a free local port inside the test, hand its URL to the consumer as `OTEL_EXPORTER_OTLP_ENDPOINT`, and compare what it received, reduced to what a dashboard reads: the log records with their severity and flattened attributes, the namespaced metrics and their points under their meter, the spans with their status and events under their tracer, the headers, and each signal's resource: its service name and deployment, and whether the host and process detectors ran. The run waits for the consumer's `flushed` with `waitFor`, which spawns it asynchronously: a one-shot `exec` blocks the test's event loop, and the collector could not answer. The consumer flushes the providers itself before it prints `flushed`: the register entry sets no exit hook, so a process ending sooner keeps what its batches still hold.
+They live in `specs/cli/node/`, and share the project in `__fixtures__/consumer/`.
 
-These specs set `OTEL_EXPORTER_OTLP_PROTOCOL=http/json` for the JSON collector.
-`boundaries.spec.ts` runs a loopback fetch through a server, checks parentage,
-the database span, HTTP status boundaries and matching JSON and OTLP log IDs.
-To exercise the same consumer with Bun 1.5, install the tarball and its
-dependencies in a scratch directory with `boundaries.mjs`, then run
-`bun build --compile --trim --bytecode --format=esm boundaries.mjs --outfile sample`.
-Run `NODE_ENV=production OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 ./sample`
-against a collector. Look up the JSON log's trace ID in VictoriaTraces and
-check the chain from client POST to server POST to SELECT.
+| Spec                   | Proves                                                                                                                                       |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `subpaths.spec.ts`     | ESM and CommonJS expose the same names, and the register entry starts only once                                                              |
+| `declarations.spec.ts` | A typed list of metrics compiles, and an unknown metric or attribute does not                                                                |
+| `logs.spec.ts`         | JSON in production, colors elsewhere, how each value prints, what each level drops                                                           |
+| `register.spec.ts`     | Nothing is sent without an endpoint or with the kill switch. With a collector, every signal arrives, except from a logger with `otlp: false` |
+| `defaults.spec.ts`     | Traces use protobuf by default, and the names each signal takes when you give none                                                           |
+| `boundaries.spec.ts`   | A request, its query and its log line share one trace, and which statuses are errors                                                         |
+| `noop.spec.ts`         | Without a collector nothing throws, and a span still runs your function                                                                      |
 
-## Re-recording a golden
+`cli.specification.ts` runs them in production mode, in UTC, and clears every `OTEL_*` variable of your shell, which would change the results. `NODE_OPTIONS` is the one it leaves: mutation uses it to see which lines ran.
 
-A golden (a value in place or a file under `__expected__/`) is rewritten from the actual output by `TEST_UPDATE=1 npx vitest run <spec>` (after `make build`). Update mode writes every value literally, so a re-record leaves volatile values pinned: put the tokens back by hand before committing: pino's `time` and `pid` as `{{int}}` and its `hostname` as `{{string}}`, the collector's port as `{{port}}`, the pretty logger's clock as `[{{time}}]`. Read the diff: the re-record is the new claim, and every changed line in it is a behaviour that changed.
+## The pretend collector
 
-## What earns a test
+`register`, `defaults` and `boundaries` start a small collector on a free local port (`__setup__/collector.ts`). It keeps what a dashboard would read: each log with its severity, each metric with its points, each span with its status, and the service they came from. The specs ask for JSON with `OTEL_EXPORTER_OTLP_PROTOCOL=http/json` so they can read it, except the one that proves protobuf is the default.
 
-A behaviour a consumer relies on is specified through the packed package. A module test is kept only for a pure algorithm whose edges are cheaper at its own level, or for a failure no consumer's run can provoke honestly; none of the modules here is either, so the nine module tests the package once had were promoted to the specs above or deleted.
+The test project flushes, then prints `flushed`, and the spec waits for that word. Without it, the process would end with its last batch unsent.
 
-## Mutation
+## When the expected output changes
 
-`make mutation` runs `typescript mutation`: Stryker mutates the lines a change touched that no module test runs, rebuilds, and runs every spec against each mutant: the packed tarball carries the mutant, and every `node` a spec spawns reports which mutants it ran. A mutant that a test runs and none detects fails the gate. Measure a whole branch with `npx typescript mutation --since <commit>`, or every line of the sources with `--mutate`, its ranges comma-separated:
+If you meant to change it, rewrite the expected values, in the spec or under `__expected__/`:
 
-```bash
+```sh
+make build
+TEST_UPDATE=1 npx vitest run specs/cli/node/logs.spec.ts
+```
+
+This writes every value as it came, even those that differ at each run. Put these markers back by hand:
+
+| Value                         | Marker       |
+| ----------------------------- | ------------ |
+| `time` and `pid` in JSON logs | `{{int}}`    |
+| `hostname` in JSON logs       | `{{string}}` |
+| The collector's port          | `{{port}}`   |
+| The clock in colored logs     | `[{{time}}]` |
+
+Then read the diff. Each changed line is a behaviour your users will see change.
+
+## Would a test notice?
+
+`make mutation` answers that. Stryker breaks the lines you changed, one at a time, rebuilds, and runs the specs. If a broken line passes every spec that runs it, the check fails: that line could break tomorrow in silence.
+
+| To measure     | Run                                        |
+| -------------- | ------------------------------------------ |
+| Your change    | `make mutation`                            |
+| A whole branch | `npx typescript mutation --since <commit>` |
+| Every source   | The command below                          |
+
+```sh
 npx typescript mutation --mutate "$(ls src/*.ts src/*/*.ts src/*/*/*.ts | sed 's/$/:1-400/' | paste -sd, -)"
 ```
 
-That command covers every source, the ports' runtime `LoggerLevelSchema` and the entry points included, and every mutant it makes is detected; the few no consumer can tell apart from the code (such as the log batch's timing) are declared where they stand, with their reason.
+A few changes make no difference a user could see, such as the timing of a log batch. They are declared in the code, beside the line, with their reason.
 
-## Related
+## Try it as a program compiled by Bun
 
-- [Develop](develop.md): the gestures, and where a new file goes.
-- [Architecture](../concepts/architecture.md): the no-op-until-registered design the specs rely on.
+No spec covers this, so do it by hand, with Bun 1.5 and a collector on port 4318:
+
+1. Install the tarball and its dependencies in an empty folder, with `boundaries.mjs` from `__fixtures__/consumer/`.
+2. Compile it, then run it:
+
+    ```sh
+    bun build --compile --trim --bytecode --format=esm boundaries.mjs --outfile sample
+    NODE_ENV=production OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 ./sample
+    ```
+
+3. Take the `trace_id` of the JSON log line and find it in your trace store. You see a client `POST`, the server's `POST` under it, and a `SELECT` under that.
+
+## What earns a test
+
+A behaviour an app relies on gets a spec here. A test of one module is kept only for a pure algorithm with many edge cases, or a failure no real run can cause honestly. No module here has either, so there is no module test today.
+
+## Next
+
+- [Architecture](../concepts/architecture.md) explains why nothing breaks without a collector.
+- [Release](release.md) shows how a proven change reaches npm.
