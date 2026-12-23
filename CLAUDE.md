@@ -13,10 +13,11 @@ to it.
 | Working on                                                       | Read                                 |
 | ---------------------------------------------------------------- | ------------------------------------ |
 | the layers, the exports, the OTel bootstrap, the typed catalogue | `docs/concepts/architecture.md`      |
-| the declaration, the gestures, where a new file goes             | `docs/guides/develop.md`             |
+| the commands, the configuration, where a new file goes           | `docs/guides/develop.md`             |
 | the specs, the collector, the mutation verdict                   | `docs/guides/test.md`                |
 | the release, and who is allowed to cut one                       | `docs/guides/release.md`             |
 | the adapters, the naming conventions, the env vars               | `docs/reference/adapters.md`         |
+| a request followed through HTTP and database calls               | `docs/guides/trace-a-request.md`     |
 | a service still on `@jterrazz/logger`                            | `docs/guides/migrate-from-logger.md` |
 
 The manual is cut by its reader's need (`guides/`, `concepts/`, `reference/`),
@@ -25,10 +26,10 @@ refuses a tree that breaks it (the Docs (layout) pass).
 
 ## Setup and commands
 
-The gestures are `make install` (`npm ci`, never a plain `npm install`, which can
+The commands are `make install` (`npm ci`, never a plain `npm install`, which can
 rewrite the lockfile), `make build`, `make lint`, `make fix`, `make test`,
 `make mutation` and `make check`; what each runs is
-[Develop § The gestures](docs/guides/develop.md#the-gestures)'s.
+[Develop § The commands](docs/guides/develop.md#the-commands)'s.
 
 ## Standing rule
 

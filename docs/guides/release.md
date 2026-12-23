@@ -1,37 +1,46 @@
 # Release
 
-This repository ships one thing: the npm package `@jterrazz/telemetry`,
-published to the public registry. There is no service, no image and no
-infrastructure of its own: releasing it is the whole of shipping it, and
-this guide is how it is cut and who cuts it.
+Publish a new version of `@jterrazz/telemetry` to npm. The maintainer does it by creating a GitHub Release; merging to `main` publishes nothing.
 
-## What a merge to `main` does
+```text
+merge to main
+      │  checked, not published
+      ▼
+bump the version, rehearse
+      │
+      ▼
+create the GitHub Release
+      │  starts publish.yaml
+      ▼
+npm
+```
 
-Nothing that reaches a consumer. `.github/workflows/check.yaml` runs on
-every push and pull request to `main` and calls the shared `studio-actions`
-check workflow: build, lint, test, mutation. A green `main` is a publishable
-tree, not a published one.
+## Merging is safe
 
-## What publishes
+Each push and pull request to `main` runs `.github/workflows/check.yaml`: build, lint, tests and mutation. A green `main` is ready to publish, and stays unpublished until someone decides.
 
-`.github/workflows/publish.yaml` fires on `release: created` and calls the
-shared `publish-npm.yaml` workflow with npm provenance (`id-token: write`).
-Exactly one gesture publishes, and a human makes it: cutting a GitHub
-Release.
+## Publish a version
 
-The sequence, in order:
+Steps 2 to 4 are the maintainer's.
 
-1. the change merges to `main` and validates green;
-2. `version` in `package.json` (and the lockfile) is bumped on `main`;
-3. `make rehearse` runs the gate on that commit as the runner will, on Linux ([A rehearsal on Linux](https://github.com/jterrazz/package-typescript/blob/main/docs/reference/commands.md#a-rehearsal-on-linux)), and exits 0;
-4. the owner tags `vX.Y.Z` and creates the GitHub Release;
-5. the workflow publishes to npm, with provenance.
+1. **Merge the change**, and wait for a green `main`.
+2. **Bump `version`** in `package.json` and the lockfile, on `main`.
+3. **Rehearse.** This runs the check in Docker on Linux, as GitHub will. It exits 0 when you may go on.
 
-Steps 2 to 5 are the owner's. A contributor never bumps the version inside a
-feature branch: two branches in flight would both claim the same number, and
-the tag is what the registry answers to.
+    ```sh
+    make rehearse
+    ```
 
-## Related
+    A Mac can be green where Linux is not. [A rehearsal on Linux](https://github.com/jterrazz/package-typescript/blob/main/docs/reference/commands.md#a-rehearsal-on-linux) lists the differences it catches.
 
-- [Test](test.md): what `check.yaml` runs.
-- [Develop](develop.md): the gates a merge must pass.
+4. **Tag `vX.Y.Z` and create the GitHub Release.** That is the only action that publishes.
+5. **The workflow does the rest.** `.github/workflows/publish.yaml` checks the package again, then publishes it with provenance: npm shows which commit and which workflow built it.
+
+## Leave the version alone in a branch
+
+Two open branches would both claim the same number, and npm accepts a number once. So the bump happens on `main`, at release time.
+
+## Next
+
+- [Test](test.md) explains what must be green before a release.
+- [Develop](develop.md) lists the commands behind each check.
