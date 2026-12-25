@@ -3,7 +3,7 @@
     "version": "2.0.0",
     "description": "Unified observability for Node.js: logs, traces and metrics over OpenTelemetry, with ports & adapters.",
     "license": "MIT",
-    "author": "Jean-Baptiste Terrazzoni <contact@jterrazz.com>",
+    "author": "Jean-Baptiste Terrazzoni <me@jterrazz.com>",
     "repository": {
         "type": "git",
         "url": "https://github.com/jterrazz/package-telemetry"
