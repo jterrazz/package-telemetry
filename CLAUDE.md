@@ -1,8 +1,5 @@
 # Agent brief for `@jterrazz/telemetry`
 
-**Read [the constitution](CONSTITUTION.md) first.** It says what the maintainer expects of this project, and it wins
-over the code and every other page. Never edit it: when a task goes against it, stop and ask.
-
 Unified observability for Node.js: logs, traces and metrics over
 OpenTelemetry, behind ports & adapters. This file **routes**; it does not
 restate what the corpus already says.
