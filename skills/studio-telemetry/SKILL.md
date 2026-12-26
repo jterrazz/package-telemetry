@@ -25,8 +25,10 @@ measure. Replaces `@jterrazz/logger` and `@jterrazz/monitor` (both deprecated).
 4. Config comes from `OTEL_*` env vars, injected by the K8s app
    chart (`OTEL_SERVICE_NAME`, `OTEL_EXPORTER_OTLP_ENDPOINT`,
    `OTEL_RESOURCE_ATTRIBUTES`). No endpoint = one `[Telemetry]` status line on
-   stdout, nothing exported (stdout logs only). A job or CLI flushes before it
-   exits: `forceFlush()` on the global meter, tracer and logger providers.
+   stdout, nothing exported (stdout logs only). Before a job or CLI exits,
+   await `forceFlush?.()` on the meter and logger providers and on the
+   tracer provider's delegate (`getDelegate()`). Without a collector the
+   method can be absent. See the package's `docs/reference/adapters.md`.
    `createLogger`'s `level` filters stdout only: with an endpoint (or
    `otlp: true`) every level is exported.
 
