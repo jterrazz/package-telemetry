@@ -52,15 +52,10 @@ A signal is `logger`, `tracer` or `metrics`, as the folders are named.
 
 Do not edit `oxlint.config.ts`, `oxfmt.config.ts`, `tsconfig.json` or `vitest.config.ts`. `make fix` writes them, and `make lint` refuses a manual change, so every repository keeps the same rules.
 
-## Two versions are held above what a tool asks for
+## One version is held above what a tool asks for
 
-`overrides` in `package.json` lifts `semver` and `qs`. The tools we use here still ask for a version with a
-known flaw. Remove a line once its tool has moved on:
-
-| Line                 | Remove it when                                                          |
-| -------------------- | ----------------------------------------------------------------------- |
-| `dependency-cruiser` | `@jterrazz/typescript` brings `dependency-cruiser` 18.8 or later        |
-| `typed-rest-client`  | Stryker, which runs the mutation, brings one that asks for a fixed `qs` |
+`overrides` in `package.json` lifts `qs`, because `typed-rest-client`, a part of Stryker, asks for a version with
+a known flaw. Remove it once Stryker, which runs the mutation, brings one that asks for a fixed `qs`.
 
 `npm audit` still names `minimatch` 10. Only version 11 fixes it, and Stryker asks for 10. It reads only this
 repository's own patterns, and none of it is in the published package.
