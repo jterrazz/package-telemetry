@@ -1,15 +1,14 @@
-import { directory, text } from '@jterrazz/test';
+import { directory, packed, text } from '@jterrazz/test';
 import { describe, expect, test } from 'vitest';
 
 import { cli } from '../cli.specification.js';
-import { installPacked } from './__setup__/packed.js';
 
 describe('logs', () => {
     test('in production every line is one JSON object on stdout, at or above its level', async () => {
         // Given - a consumer logging in production, with no collector configured
         const result = await cli
             .fixture(directory('./__fixtures__/consumer/'))
-            .prepare(installPacked)
+            .link('@jterrazz/telemetry', packed())
             .exec('logs.mjs');
 
         // Then - meta, child bindings and a serialized error ride on each line, and a debug line stays under the default info level
@@ -24,7 +23,7 @@ describe('logs', () => {
         // Given - a consumer in production logging every level through a warn logger and a silent one
         const result = await cli
             .fixture(directory('./__fixtures__/consumer/'))
-            .prepare(installPacked)
+            .link('@jterrazz/telemetry', packed())
             .exec('thresholds.mjs');
 
         // Then - the warn and error lines of the warn logger alone reach stdout, and stderr stays empty
@@ -41,7 +40,7 @@ describe('logs', () => {
         const result = await cli
             .fixture(directory('./__fixtures__/consumer/'))
             .env({ NODE_ENV: 'development' })
-            .prepare(installPacked)
+            .link('@jterrazz/telemetry', packed())
             .exec('pretty.mjs');
 
         // Then - each level and each value has its color, the child's bindings come first, errors go to stderr, a logger built bare keeps the info level, a warn logger drops info, and a silent one writes nothing to either stream
@@ -63,7 +62,7 @@ describe('logs', () => {
         // Given - a consumer validating log levels with the published schema
         const result = await cli
             .fixture(directory('./__fixtures__/consumer/'))
-            .prepare(installPacked)
+            .link('@jterrazz/telemetry', packed())
             .exec('levels.mjs');
 
         // Then - the five levels are accepted, and a name outside them, or in another case, is refused

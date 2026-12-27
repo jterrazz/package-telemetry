@@ -1,15 +1,14 @@
-import { directory } from '@jterrazz/test';
+import { directory, packed } from '@jterrazz/test';
 import { describe, expect, test } from 'vitest';
 
 import { cli } from '../cli.specification.js';
-import { installPacked } from './__setup__/packed.js';
 
 describe('subpaths', () => {
     test('every subpath the exports map publishes loads from the tarball under its condition', async () => {
         // Given - a consumer's project with the packed package installed
         const result = await cli
             .fixture(directory('./__fixtures__/consumer/'))
-            .prepare(installPacked)
+            .link('@jterrazz/telemetry', packed())
             .exec('subpaths.mjs');
 
         // Then - the ESM and CommonJS builds name the same API, and the register entry starts once however often it is called

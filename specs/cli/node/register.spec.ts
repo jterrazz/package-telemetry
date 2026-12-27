@@ -1,9 +1,8 @@
-import { directory, file, text } from '@jterrazz/test';
+import { directory, file, packed, text } from '@jterrazz/test';
 import { describe, expect, test } from 'vitest';
 
 import { cli } from '../cli.specification.js';
 import { startCollector } from './__setup__/collector.js';
-import { installPacked } from './__setup__/packed.js';
 
 describe('register', () => {
     test('with no collector configured the application runs and nothing is exported', async () => {
@@ -11,7 +10,7 @@ describe('register', () => {
         const result = await cli
             .fixture(directory('./__fixtures__/consumer/'))
             .env({ OTEL_EXPORTER_OTLP_ENDPOINT: '' })
-            .prepare(installPacked)
+            .link('@jterrazz/telemetry', packed())
             .exec('--import @jterrazz/telemetry/register idle.mjs');
 
         // Then - the entry says export is off, and the application runs after it
@@ -27,7 +26,7 @@ describe('register', () => {
         const result = await cli
             .fixture(directory('./__fixtures__/consumer/'))
             .env({ OTEL_EXPORTER_OTLP_ENDPOINT: 'http://127.0.0.1:9', OTEL_SDK_DISABLED: 'true' })
-            .prepare(installPacked)
+            .link('@jterrazz/telemetry', packed())
             .exec('--import @jterrazz/telemetry/register idle.mjs');
 
         // Then - the entry says the SDK is disabled, and the application runs after it
@@ -49,7 +48,7 @@ describe('register', () => {
                 OTEL_EXPORTER_OTLP_PROTOCOL: 'http/json',
                 OTEL_RESOURCE_ATTRIBUTES: 'deployment.environment=staging',
             })
-            .prepare(installPacked)
+            .link('@jterrazz/telemetry', packed())
             .exec('--import @jterrazz/telemetry/register export.mjs', {
                 timeout: 20_000,
                 waitFor: 'flushed',

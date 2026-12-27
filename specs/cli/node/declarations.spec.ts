@@ -1,8 +1,7 @@
-import { directory } from '@jterrazz/test';
+import { directory, packed } from '@jterrazz/test';
 import { describe, expect, test } from 'vitest';
 
 import { cli } from '../cli.specification.js';
-import { installPacked } from './__setup__/packed.js';
 
 describe('declarations', () => {
     test('a consumer compiles against the declarations the tarball ships', async () => {
@@ -11,7 +10,7 @@ describe('declarations', () => {
             .fixture(directory('./__fixtures__/consumer/'))
             .link('tsrs')
             .link('@types/node')
-            .prepare(installPacked)
+            .link('@jterrazz/telemetry', packed())
             .exec('node_modules/tsrs/bin/tsrs -p .');
 
         // Then - the catalogue's names and attributes type-check, an undeclared one is refused where the consumer expects it, and the compiler reports nothing
