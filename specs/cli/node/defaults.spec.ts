@@ -1,9 +1,8 @@
-import { directory, text } from '@jterrazz/test';
+import { directory, packed, text } from '@jterrazz/test';
 import { describe, expect, test } from 'vitest';
 
 import { cli } from '../cli.specification.js';
 import { startCollector } from './__setup__/collector.js';
-import { installPacked } from './__setup__/packed.js';
 
 describe('defaults', () => {
     test('traces default to HTTP protobuf', async () => {
@@ -12,7 +11,7 @@ describe('defaults', () => {
         const result = await cli
             .fixture(directory('./__fixtures__/consumer/'))
             .env({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.url })
-            .prepare(installPacked)
+            .link('@jterrazz/telemetry', packed())
             .exec('--import @jterrazz/telemetry/register heartbeat.mjs', {
                 timeout: 20_000,
                 waitFor: 'flushed',
@@ -34,7 +33,7 @@ describe('defaults', () => {
                 OTEL_EXPORTER_OTLP_PROTOCOL: 'http/json',
                 OTEL_SERVICE_NAME: null,
             })
-            .prepare(installPacked)
+            .link('@jterrazz/telemetry', packed())
             .exec('--import @jterrazz/telemetry/register heartbeat.mjs', {
                 timeout: 20_000,
                 waitFor: 'flushed',

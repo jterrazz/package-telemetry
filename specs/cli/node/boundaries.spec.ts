@@ -1,9 +1,8 @@
-import { directory, file, text } from '@jterrazz/test';
+import { directory, packed } from '@jterrazz/test';
 import { describe, expect, test } from 'vitest';
 
 import { cli } from '../cli.specification.js';
 import { startCollector } from './__setup__/collector.js';
-import { installPacked } from './__setup__/packed.js';
 
 describe('boundaries', () => {
     test('an HTTP exchange carries the parent to the database and the log', async () => {
@@ -15,7 +14,7 @@ describe('boundaries', () => {
                 OTEL_EXPORTER_OTLP_ENDPOINT: collector.url,
                 OTEL_EXPORTER_OTLP_PROTOCOL: 'http/json',
             })
-            .prepare(installPacked)
+            .link('@jterrazz/telemetry', packed())
             .exec('boundaries.mjs', { timeout: 20_000, waitFor: 'flushed' });
 
         // Then - the JSON and OTLP logs share the active span and the collector sees the status of each operation
@@ -26,7 +25,57 @@ describe('boundaries', () => {
         expect(spanId).toBeDefined();
         expect(traceId).toBeDefined();
         expect(collector.collected().logs).toMatchObject([{ spanId, traceId }]);
-        const spans = JSON.stringify(collector.collected().spans, null, 4);
-        expect(text(spans)).toMatch(file('./__expected__/boundaries.txt'));
+        const span = { events: [], scope: '@jterrazz/telemetry' };
+        expect(collector.collected().spans).toStrictEqual([
+            {
+                ...span,
+                attributes: { 'db.operation.name': 'SELECT', 'db.system.name': 'sqlite' },
+                kind: 3,
+                name: 'SELECT',
+                status: {},
+            },
+            {
+                ...span,
+                attributes: { 'http.request.method': 'POST', 'http.response.status_code': 400 },
+                kind: 2,
+                name: 'POST',
+                status: {},
+            },
+            {
+                ...span,
+                attributes: { 'http.request.method': 'POST', 'http.response.status_code': 400 },
+                kind: 3,
+                name: 'POST',
+                status: { code: 2 },
+            },
+            {
+                ...span,
+                attributes: { 'http.request.method': 'GET', 'http.response.status_code': 399 },
+                kind: 3,
+                name: 'GET',
+                status: {},
+            },
+            {
+                ...span,
+                attributes: { 'http.request.method': 'GET', 'http.response.status_code': 500 },
+                kind: 2,
+                name: 'GET',
+                status: { code: 2 },
+            },
+            {
+                ...span,
+                attributes: { 'http.request.method': 'GET', 'http.response.status_code': 499 },
+                kind: 2,
+                name: 'GET',
+                status: {},
+            },
+            {
+                ...span,
+                attributes: { 'db.operation.name': 'INSERT', 'db.system.name': 'postgresql' },
+                kind: 3,
+                name: 'INSERT',
+                status: { code: 2 },
+            },
+        ]);
     });
 });
